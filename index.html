@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Infinite Craft — Endless HTML Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Space+Grotesk:wght@600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Space Grotesk', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    #workspace {
+      position: fixed;
+      inset: 0;
+      right: 300px;
+      background-color: #ffffff;
+      background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+      background-size: 22px 22px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+      #workspace {
+        right: 0;
+        bottom: 42vh;
+      }
+    }
+
+    .element-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.08);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: grab;
+      transition: transform 110ms ease, box-shadow 120ms ease, border-color 120ms ease;
+    }
+
+    .element-chip:hover {
+      border-color: #94a3b8;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.12);
+    }
+
+    .element-chip:active {
+      cursor: grabbing;
+      transform: scale(0.97);
+    }
+
+    .board-card {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 8px 20px -5px rgba(15, 23, 42, 0.14);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: grab;
+      z-index: 5;
+      transition: box-shadow 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    .board-card.merge-target {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.18), 0 10px 22px -4px rgba(2, 132, 199, 0.28);
+      transform: scale(1.05);
+    }
+
+    .board-card.new-pop {
+      animation: popIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0.4; }
+      70% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    #sidebar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 300px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-left: 1px solid #e2e8f0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 768px) {
+      #sidebar {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 42vh;
+        border-left: none;
+        border-top: 1px solid #e2e8f0;
+      }
+    }
+
+    .badge-new {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <div id="workspace">
+    <!-- Top HUD -->
+    <div class="fixed top-3 left-3 z-10 flex items-center gap-2 flex-wrap pointer-events-none">
+      <div class="pointer-events-auto rounded-2xl bg-white/95 border border-slate-200 px-3.5 py-2 shadow-sm flex items-center gap-3">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Entdeckt</div>
+          <div id="discoveredCount" class="mono text-lg font-extrabold text-slate-900">4</div>
+        </div>
+        <div class="h-7 w-px bg-slate-200"></div>
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Kombos</div>
+          <div id="comboCount" class="mono text-lg font-extrabold text-sky-600">0</div>
+        </div>
+      </div>
+
+      <button id="clearBoardBtn" type="button" class="pointer-events-auto rounded-xl bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition">
+        Tisch leeren
+      </button>
+      <button id="resetAllBtn" type="button" class="pointer-events-auto rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 px-3 py-2 text-xs font-bold text-slate-500 hover:text-rose-600 shadow-sm transition">
+        Neu starten
+      </button>
+    </div>
+
+    <!-- Subtle hint bottom-left -->
+    <div class="fixed bottom-3 left-3 z-10 pointer-events-none rounded-xl bg-white/85 border border-slate-200/80 px-3 py-1.5 text-[11px] font-semibold text-slate-500">
+      Ziehe Elemente auf die Fläche und lege zwei Karten aufeinander · Doppelklick dupliziert
+    </div>
+  </div>
+
+  <!-- Right Sidebar: Inventory -->
+  <aside id="sidebar">
+    <div class="p-3 border-b border-slate-200 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Elemente</span>
+        <select id="sortSelect" class="mono text-[11px] font-bold bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-slate-700 outline-none">
+          <option value="time">Neu zuerst</option>
+          <option value="alpha">A–Z</option>
+        </select>
+      </div>
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Element suchen..."
+        class="w-full rounded-xl bg-slate-100 focus:bg-white border border-slate-200 focus:border-sky-400 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none transition"
+      />
+    </div>
+    <div id="inventoryList" class="flex-1 overflow-y-auto p-3 flex flex-wrap content-start gap-2"></div>
+  </aside>
+
+  <script>
+    const STORAGE_KEY = "endless_craft_html_v1";
+
+    const BASE_ELEMENTS = [
+      { name: "Wasser", emoji: "💧" },
+      { name: "Feuer", emoji: "🔥" },
+      { name: "Erde", emoji: "🌍" },
+      { name: "Wind", emoji: "💨" }
+    ];
+
+    // Echte Klassiker & beliebte Kombinationen (symmetrisch gespeichert)
+    const KNOWN_RECIPES = {
+      "feuer+wasser": { name: "Dampf", emoji: "♨️" },
+      "erde+wasser": { name: "Schlamm", emoji: "💩" },
+      "erde+feuer": { name: "Lava", emoji: "🌋" },
+      "feuer+wind": { name: "Rauch", emoji: "🚬" },
+      "erde+wind": { name: "Staub", emoji: "🌫️" },
+      "wasser+wind": { name: "Welle", emoji: "🌊" },
+      "erde+erde": { name: "Stein", emoji: "🪨" },
+      "feuer+feuer": { name: "Glut", emoji: "✨" },
+      "wasser+wasser": { name: "See", emoji: "🏞️" },
+      "wind+wind": { name: "Böe", emoji: "🍃" },
+      "dampf+wind": { name: "Wolke", emoji: "☁️" },
+      "wasser+wolke": { name: "Regen", emoji: "🌧️" },
+      "erde+regen": { name: "Pflanze", emoji: "🌱" },
+      "pflanze+pflanze": { name: "Baum", emoji: "🌳" },
+      "baum+baum": { name: "Wald", emoji: "🌲" },
+      "erde+lava": { name: "Vulkan", emoji: "🌋" },
+      "lava+wasser": { name: "Obsidian", emoji: "🖤" },
+      "feuer+stein": { name: "Metall", emoji: "⚙️" },
+      "feuer+sand": { name: "Glas", emoji: "🪟" },
+      "erde+staub": { name: "Sand", emoji: "🏖️" },
+      "regen+wolke": { name: "Sturm", emoji: "⛈️" },
+      "sturm+wind": { name: "Tornado", emoji: "🌪️" },
+      "wasser+kälte": { name: "Eis", emoji: "🧊" },
+      "wasser+wind+kälte": { name: "Schnee", emoji: "❄️" },
+      "erde+pflanze": { name: "Garten", emoji: "🌻" },
+      "feuer+pflanze": { name: "Asche", emoji: "灰" },
+      "metall+wasser": { name: "Rost", emoji: "🧱" },
+      "glas+licht": { name: "Prisma", emoji: "🔺" },
+      "feuer+licht": { name: "Sonne", emoji: "☀️" },
+      "erde+sonne": { name: "Tag", emoji: "🌞" },
+      "tag+tag": { name: "Nacht", emoji: "🌙" },
+      "nacht+sonne": { name: "Stern", emoji: "⭐" },
+      "stern+stern": { name: "Galaxie", emoji: "🌌" },
+      "galaxie+galaxie": { name: "Universum", emoji: "🪐" },
+      "schlamm+leben": { name: "Mensch", emoji: "🧑" },
+      "wasser+pflanze": { name: "Alge", emoji: "🌿" },
+      "alge+zeit": { name: "Leben", emoji: "🧬" },
+      "stein+zeit": { name: "Fossil", emoji: "🦴" },
+      "metall+energie": { name: "Strom", emoji: "⚡" },
+      "metall+strom": { name: "Computer", emoji: "💻" },
+      "computer+computer": { name: "Internet", emoji: "🌐" },
+      "computer+leben": { name: "KI", emoji: "🤖" },
+      "mensch+mensch": { name: "Liebe", emoji: "❤️" },
+      "mensch+werkzeug": { name: "Erfinder", emoji: "🛠️" },
+      "holz+metall": { name: "Werkzeug", emoji: "🔧" },
+      "baum+wasser": { name: "Holz", emoji: "🪵" }
+    };
+
+    const MODIFIER_SUFFIXES = [
+      "kern", "welle", "blitz", "nebel", "puls", "kristall",
+      "maschine", "turm", "welt", "geist", "funke", "strom",
+      "traum", "echo", "matrix", "portal", "titan", "omega"
+    ];
+
+    const PREFIXES = [
+      "Hyper", "Neo", "Astral", "Mega", "Quantum", "Shadow",
+      "Solar", "Proto", "Cyber", "Echo", "Ultra", "Chrono"
+    ];
+
+    const FALLBACK_EMOJIS = [
+      "🔮", "⚡", "🌀", "💎", "🧬", "🛸", "🔥", "🌊",
+      "⚙️", "🎭", "🧭", "🌠", "🧩", "⚗️", "🧲", "🎆"
+    ];
+
+    const state = {
+      discovered: [], // { name, emoji, isNew, order }
+      combos: 0,
+      cards: []      // { id, name, emoji, x, y }
+    };
+
+    const workspace = document.getElementById("workspace");
+    const inventoryList = document.getElementById("inventoryList");
+    const searchInput = document.getElementById("searchInput");
+    const sortSelect = document.getElementById("sortSelect");
+    const discoveredCountEl = document.getElementById("discoveredCount");
+    const comboCountEl = document.getElementById("comboCount");
+
+    let nextOrder = 1;
+    let nextCardId = 1;
+
+    function hashString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function pickEmoji(name) {
+      const lower = name.toLowerCase();
+      if (lower.includes("feuer") || lower.includes("glut") || lower.includes("lava")) return "🔥";
+      if (lower.includes("wasser") || lower.includes("welle") || lower.includes("regen") || lower.includes("see")) return "🌊";
+      if (lower.includes("erde") || lower.includes("stein") || lower.includes("sand")) return "🪨";
+      if (lower.includes("wind") || lower.includes("sturm") || lower.includes("wolke")) return "💨";
+      if (lower.includes("stern") || lower.includes("galaxie") || lower.includes("universum") || lower.includes("astral")) return "🌌";
+      if (lower.includes("strom") || lower.includes("blitz") || lower.includes("energie")) return "⚡";
+      if (lower.includes("ki") || lower.includes("maschine") || lower.includes("computer") || lower.includes("cyber")) return "🤖";
+      if (lower.includes("pflanze") || lower.includes("baum") || lower.includes("wald")) return "🌿";
+      if (lower.includes("zeit") || lower.includes("chrono")) return "⏳";
+      return FALLBACK_EMOJIS[hashString(lower) % FALLBACK_EMOJIS.length];
+    }
+
+    // Wirklich unendliche Kombinationsfunktion: findet bekannte Rezepte und erzeugt endlos neue Kombinationen
+    function combineElements(aName, bName) {
+      const a = aName.trim();
+      const b = bName.trim();
+      const la = a.toLowerCase();
+      const lb = b.toLowerCase();
+      const pairKey = [la, lb].sort().join("+");
+
+      if (KNOWN_RECIPES[pairKey]) {
+        return KNOWN_RECIPES[pairKey];
+      }
+
+      // Identische Elemente ergeben eine gesteigerte / verdichtete Form
+      if (la === lb) {
+        const h = hashString(la + "::self");
+        if (la.startsWith("hyper-")) {
+          return { name: "Omega-" + a.slice(6), emoji: pickEmoji(a) };
+        }
+        if (la.startsWith("mega-")) {
+          return { name: "Hyper-" + a.slice(5), emoji: pickEmoji(a) };
+        }
+        const suffix = MODIFIER_SUFFIXES[h % MODIFIER_SUFFIXES.length];
+        return { name: `${a}-${suffix}`, emoji: pickEmoji(a + suffix) };
+      }
+
+      // Kombinatorische Fusion aus beiden Begriffen (unendlich viele Paare möglich)
+      const h = hashString(pairKey);
+      const mode = h % 4;
+      let resultName = "";
+
+      if (mode === 0) {
+        const prefix = PREFIXES[h % PREFIXES.length];
+        resultName = `${prefix}-${b}`;
+      } else if (mode === 1) {
+        const stemA = a.length > 4 ? a.slice(0, Math.ceil(a.length * 0.65)) : a;
+        const stemB = b.length > 4 ? b.slice(Math.floor(b.length * 0.35)) : b;
+        const fused = (stemA + stemB).toLowerCase();
+        resultName = fused.charAt(0).toUpperCase() + fused.slice(1);
+      } else if (mode === 2) {
+        const suffix = MODIFIER_SUFFIXES[(h >>> 4) % MODIFIER_SUFFIXES.length];
+        resultName = `${a}-${b}-${suffix}`;
+      } else {
+        resultName = `${a} + ${b}`;
+      }
+
+      return { name: resultName, emoji: pickEmoji(resultName) };
+    }
+
+    function addDiscovered(name, emoji) {
+      const existing = state.discovered.find((item) => item.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        return { item: existing, isFirstTime: false };
+      }
+      const item = {
+        name,
+        emoji: emoji || pickEmoji(name),
+        isNew: true,
+        order: nextOrder++
+      };
+      state.discovered.push(item);
+      return { item, isFirstTime: true };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          discovered: state.discovered,
+          combos: state.combos,
+          nextOrder
+        }));
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          initDefaultElements();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.discovered) && parsed.discovered.length >= 4) {
+          state.discovered = parsed.discovered;
+          state.combos = typeof parsed.combos === "number" ? parsed.combos : 0;
+          nextOrder = typeof parsed.nextOrder === "number" ? parsed.nextOrder : state.discovered.length + 1;
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+      initDefaultElements();
+    }
+
+    function initDefaultElements() {
+      state.discovered = [];
+      state.combos = 0;
+      nextOrder = 1;
+      BASE_ELEMENTS.forEach((el) => {
+        state.discovered.push({
+          name: el.name,
+          emoji: el.emoji,
+          isNew: false,
+          order: nextOrder++
+        });
+      });
+    }
+
+    function renderInventory() {
+      const query = searchInput.value.trim().toLowerCase();
+      const sortMode = sortSelect.value;
+
+      let list = state.discovered.filter((item) => item.name.toLowerCase().includes(query));
+      if (sortMode === "alpha") {
+        list.sort((a, b) => a.name.localeCompare(b.name, "de"));
+      } else {
+        list.sort((a, b) => b.order - a.order);
+      }
+
+      inventoryList.innerHTML = "";
+      list.forEach((item) => {
+        const chip = document.createElement("div");
+        chip.className = "element-chip";
+        chip.innerHTML = `
+          <span>${item.emoji}</span>
+          <span>${item.name}</span>
+          ${item.isNew ? '<span class="badge-new">Neu</span>' : ""}
+        `;
+
+        chip.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          item.isNew = false;
+          saveState();
+          const rect = workspace.getBoundingClientRect();
+          const startX = Math.max(20, Math.min(rect.width - 140, e.clientX - rect.left - 45));
+          const startY = Math.max(20, Math.min(rect.height - 60, e.clientY - rect.top - 20));
+          const card = createBoardCard(item.name, item.emoji, startX, startY, true);
+          startDraggingCard(card, e);
+          renderInventory();
+        });
+
+        inventoryList.appendChild(chip);
+      });
+
+      discoveredCountEl.textContent = String(state.discovered.length);
+      comboCountEl.textContent = String(state.combos);
+    }
+
+    function createBoardCard(name, emoji, x, y, animate = false) {
+      const id = nextCardId++;
+      const cardData = { id, name, emoji, x, y };
+      state.cards.push(cardData);
+
+      const el = document.createElement("div");
+      el.className = `board-card${animate ? " new-pop" : ""}`;
+      el.dataset.id = String(id);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.innerHTML = `<span>${emoji}</span><span>${name}</span>`;
+
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        startDraggingCard(cardData, e);
+      });
+
+      el.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        createBoardCard(cardData.name, cardData.emoji, cardData.x + 26, cardData.y + 26, true);
+      });
+
+      workspace.appendChild(el);
+      return cardData;
+    }
+
+    function removeBoardCard(id) {
+      state.cards = state.cards.filter((c) => c.id !== id);
+      const el = workspace.querySelector(`.board-card[data-id="${id}"]`);
+      if (el) el.remove();
+    }
+
+    function findOverlapCard(activeCard) {
+      const elA = workspace.querySelector(`.board-card[data-id="${activeCard.id}"]`);
+      if (!elA) return null;
+      const rectA = elA.getBoundingClientRect();
+      const cxA = rectA.left + rectA.width / 2;
+      const cyA = rectA.top + rectA.height / 2;
+
+      for (const other of state.cards) {
+        if (other.id === activeCard.id) continue;
+        const elB = workspace.querySelector(`.board-card[data-id="${other.id}"]`);
+        if (!elB) continue;
+        const rectB = elB.getBoundingClientRect();
+        const cxB = rectB.left + rectB.width / 2;
+        const cyB = rectB.top + rectB.height / 2;
+        const dist = Math.hypot(cxA - cxB, cyA - cyB);
+        if (dist < 66) {
+          return other;
+        }
+      }
+      return null;
+    }
+
+    function startDraggingCard(cardData, startEvent) {
+      const wsRect = workspace.getBoundingClientRect();
+      const el = workspace.querySelector(`.board-card[data-id="${cardData.id}"]`);
+      if (!el) return;
+
+      el.style.zIndex = "15";
+      const offsetX = startEvent.clientX - wsRect.left - cardData.x;
+      const offsetY = startEvent.clientY - wsRect.top - cardData.y;
+
+      let hoveredTarget = null;
+
+      function onMove(ev) {
+        const nx = Math.max(8, Math.min(wsRect.width - el.offsetWidth - 8, ev.clientX - wsRect.left - offsetX));
+        const ny = Math.max(8, Math.min(wsRect.height - el.offsetHeight - 8, ev.clientY - wsRect.top - offsetY));
+        cardData.x = nx;
+        cardData.y = ny;
+        el.style.left = `${nx}px`;
+        el.style.top = `${ny}px`;
+
+        const candidate = findOverlapCard(cardData);
+        if (hoveredTarget && (!candidate || candidate.id !== hoveredTarget.id)) {
+          const prevEl = workspace.querySelector(`.board-card[data-id="${hoveredTarget.id}"]`);
+          if (prevEl) prevEl.classList.remove("merge-target");
+        }
+        hoveredTarget = candidate;
+        if (hoveredTarget) {
+          const targetEl = workspace.querySelector(`.board-card[data-id="${hoveredTarget.id}"]`);
+          if (targetEl) targetEl.classList.add("merge-target");
+        }
+      }
+
+      function onUp() {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        el.style.zIndex = "5";
+
+        if (hoveredTarget) {
+          const targetEl = workspace.querySelector(`.board-card[data-id="${hoveredTarget.id}"]`);
+          if (targetEl) targetEl.classList.remove("merge-target");
+
+          const outcome = combineElements(cardData.name, hoveredTarget.name);
+          const midX = hoveredTarget.x;
+          const midY = hoveredTarget.y;
+
+          removeBoardCard(cardData.id);
+          removeBoardCard(hoveredTarget.id);
+
+          state.combos += 1;
+          addDiscovered(outcome.name, outcome.emoji);
+          createBoardCard(outcome.name, outcome.emoji, midX, midY, true);
+          saveState();
+          renderInventory();
+        }
+      }
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    }
+
+    document.getElementById("clearBoardBtn").addEventListener("click", () => {
+      state.cards = [];
+      workspace.querySelectorAll(".board-card").forEach((n) => n.remove());
+    });
+
+    document.getElementById("resetAllBtn").addEventListener("click", () => {
+      state.cards = [];
+      workspace.querySelectorAll(".board-card").forEach((n) => n.remove());
+      initDefaultElements();
+      saveState();
+      renderInventory();
+    });
+
+    searchInput.addEventListener("input", renderInventory);
+    sortSelect.addEventListener("change", renderInventory);
+
+    loadState();
+    renderInventory();
+
+    // Startet direkt mit den 4 Basiselementen auf dem Tisch
+    const starterPositions = [
+      [70, 105],
+      [210, 105],
+      [70, 165],
+      [210, 165]
+    ];
+    BASE_ELEMENTS.forEach((el, idx) => {
+      const [sx, sy] = starterPositions[idx];
+      createBoardCard(el.name, el.emoji, sx, sy, false);
+    });
+  </script>
+</body>
+</html>
