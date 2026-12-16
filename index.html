@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Infinite Craft — Endless HTML Sandbox</title>
+  <title>Infinite Craft — Endless Sandbox</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +29,7 @@
     #workspace {
       position: fixed;
       inset: 0;
-      right: 300px;
+      right: 308px;
       background-color: #ffffff;
       background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
       background-size: 22px 22px;
@@ -107,8 +107,8 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 300px;
-      background: rgba(255, 255, 255, 0.95);
+      width: 308px;
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(8px);
       border-left: 1px solid #e2e8f0;
       z-index: 20;
@@ -140,11 +140,26 @@
       color: #b45309;
       border: 1px solid #fde68a;
     }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease, transform 220ms ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
   </style>
 </head>
 <body>
   <div id="workspace">
-    <!-- Top HUD -->
     <div class="fixed top-3 left-3 z-10 flex items-center gap-2 flex-wrap pointer-events-none">
       <div class="pointer-events-auto rounded-2xl bg-white/95 border border-slate-200 px-3.5 py-2 shadow-sm flex items-center gap-3">
         <div>
@@ -156,8 +171,16 @@
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Kombos</div>
           <div id="comboCount" class="mono text-lg font-extrabold text-sky-600">0</div>
         </div>
+        <div class="h-7 w-px bg-slate-200"></div>
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Neu</div>
+          <div id="newCount" class="mono text-lg font-extrabold text-amber-600">0</div>
+        </div>
       </div>
 
+      <button id="randomComboBtn" type="button" class="pointer-events-auto rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 text-xs font-bold shadow-sm transition">
+        Zufalls-Kombi
+      </button>
       <button id="clearBoardBtn" type="button" class="pointer-events-auto rounded-xl bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition">
         Tisch leeren
       </button>
@@ -166,13 +189,9 @@
       </button>
     </div>
 
-    <!-- Subtle hint bottom-left -->
-    <div class="fixed bottom-3 left-3 z-10 pointer-events-none rounded-xl bg-white/85 border border-slate-200/80 px-3 py-1.5 text-[11px] font-semibold text-slate-500">
-      Ziehe Elemente auf die Fläche und lege zwei Karten aufeinander · Doppelklick dupliziert
-    </div>
+    <div id="toast" class="rounded-full bg-slate-900 text-white px-4 py-1.5 text-xs font-bold shadow-lg"></div>
   </div>
 
-  <!-- Right Sidebar: Inventory -->
   <aside id="sidebar">
     <div class="p-3 border-b border-slate-200 space-y-2">
       <div class="flex items-center justify-between">
@@ -193,7 +212,7 @@
   </aside>
 
   <script>
-    const STORAGE_KEY = "endless_craft_html_v1";
+    const STORAGE_KEY = "endless_craft_html_v2";
 
     const BASE_ELEMENTS = [
       { name: "Wasser", emoji: "💧" },
@@ -202,8 +221,8 @@
       { name: "Wind", emoji: "💨" }
     ];
 
-    // Echte Klassiker & beliebte Kombinationen (symmetrisch gespeichert)
-    const KNOWN_RECIPES = {
+    // Reiche Basis-Rezepte für klassische & überraschende Kombinationen
+    const RECIPES = {
       "feuer+wasser": { name: "Dampf", emoji: "♨️" },
       "erde+wasser": { name: "Schlamm", emoji: "💩" },
       "erde+feuer": { name: "Lava", emoji: "🌋" },
@@ -211,9 +230,9 @@
       "erde+wind": { name: "Staub", emoji: "🌫️" },
       "wasser+wind": { name: "Welle", emoji: "🌊" },
       "erde+erde": { name: "Stein", emoji: "🪨" },
-      "feuer+feuer": { name: "Glut", emoji: "✨" },
+      "feuer+feuer": { name: "Energie", emoji: "⚡" },
       "wasser+wasser": { name: "See", emoji: "🏞️" },
-      "wind+wind": { name: "Böe", emoji: "🍃" },
+      "wind+wind": { name: "Sturm", emoji: "⛈️" },
       "dampf+wind": { name: "Wolke", emoji: "☁️" },
       "wasser+wolke": { name: "Regen", emoji: "🌧️" },
       "erde+regen": { name: "Pflanze", emoji: "🌱" },
@@ -224,13 +243,12 @@
       "feuer+stein": { name: "Metall", emoji: "⚙️" },
       "feuer+sand": { name: "Glas", emoji: "🪟" },
       "erde+staub": { name: "Sand", emoji: "🏖️" },
-      "regen+wolke": { name: "Sturm", emoji: "⛈️" },
       "sturm+wind": { name: "Tornado", emoji: "🌪️" },
-      "wasser+kälte": { name: "Eis", emoji: "🧊" },
-      "wasser+wind+kälte": { name: "Schnee", emoji: "❄️" },
-      "erde+pflanze": { name: "Garten", emoji: "🌻" },
+      "wasser+sturm": { name: "Tsunami", emoji: "🌊" },
+      "erde+pflanze": { name: "Wiese", emoji: "🌿" },
       "feuer+pflanze": { name: "Asche", emoji: "灰" },
       "metall+wasser": { name: "Rost", emoji: "🧱" },
+      "feuer+energie": { name: "Licht", emoji: "💡" },
       "glas+licht": { name: "Prisma", emoji: "🔺" },
       "feuer+licht": { name: "Sonne", emoji: "☀️" },
       "erde+sonne": { name: "Tag", emoji: "🌞" },
@@ -238,40 +256,47 @@
       "nacht+sonne": { name: "Stern", emoji: "⭐" },
       "stern+stern": { name: "Galaxie", emoji: "🌌" },
       "galaxie+galaxie": { name: "Universum", emoji: "🪐" },
-      "schlamm+leben": { name: "Mensch", emoji: "🧑" },
-      "wasser+pflanze": { name: "Alge", emoji: "🌿" },
-      "alge+zeit": { name: "Leben", emoji: "🧬" },
-      "stein+zeit": { name: "Fossil", emoji: "🦴" },
-      "metall+energie": { name: "Strom", emoji: "⚡" },
+      "baum+wasser": { name: "Holz", emoji: "🪵" },
+      "holz+metall": { name: "Werkzeug", emoji: "🔧" },
+      "metall+energie": { name: "Strom", emoji: "🔌" },
       "metall+strom": { name: "Computer", emoji: "💻" },
       "computer+computer": { name: "Internet", emoji: "🌐" },
-      "computer+leben": { name: "KI", emoji: "🤖" },
-      "mensch+mensch": { name: "Liebe", emoji: "❤️" },
+      "schlamm+energie": { name: "Leben", emoji: "🧬" },
+      "leben+zeit": { name: "Evolution", emoji: "🦎" },
+      "leben+erde": { name: "Mensch", emoji: "🧑" },
       "mensch+werkzeug": { name: "Erfinder", emoji: "🛠️" },
-      "holz+metall": { name: "Werkzeug", emoji: "🔧" },
-      "baum+wasser": { name: "Holz", emoji: "🪵" }
+      "mensch+computer": { name: "KI", emoji: "🤖" },
+      "mensch+mensch": { name: "Liebe", emoji: "❤️" },
+      "wasser+zeit": { name: "Fluss", emoji: "🏞️" },
+      "stein+zeit": { name: "Fossil", emoji: "🦴" },
+      "nacht+wind": { name: "Traum", emoji: "💭" },
+      "traum+energie": { name: "Fantasie", emoji: "✨" },
+      "fantasie+metall": { name: "Roboter", emoji: "🤖" },
+      "fantasie+stern": { name: "Raumschiff", emoji: "🚀" }
     };
 
-    const MODIFIER_SUFFIXES = [
-      "kern", "welle", "blitz", "nebel", "puls", "kristall",
-      "maschine", "turm", "welt", "geist", "funke", "strom",
-      "traum", "echo", "matrix", "portal", "titan", "omega"
+    // Themen-Regeln für clevere & unendliche Kombinationen ohne Sackgasse
+    const DOMAIN_ARCHETYPES = [
+      "Kosmos", "Ozean", "Dschungel", "Vulkan", "Labor", "Metropole",
+      "Utopie", "Labyrinth", "Archiv", "Symphonie", "Wüste", "Aurora"
     ];
 
-    const PREFIXES = [
-      "Hyper", "Neo", "Astral", "Mega", "Quantum", "Shadow",
-      "Solar", "Proto", "Cyber", "Echo", "Ultra", "Chrono"
+    const EVOLUTION_TIERS = [
+      "Kern", "Strahl", "Nexus", "Matrix", "Chronik",
+      "Mythos", "Singularität", "Horizont", "Kontinuum", "Zenith"
     ];
 
     const FALLBACK_EMOJIS = [
-      "🔮", "⚡", "🌀", "💎", "🧬", "🛸", "🔥", "🌊",
-      "⚙️", "🎭", "🧭", "🌠", "🧩", "⚗️", "🧲", "🎆"
+      "🔮", "⚡", "🌀", "💎", "🧬", "🚀", "🔥", "🌊",
+      "⚙️", "🎭", "🧭", "🌠", "🧩", "⚗️", "🧲", "🎆",
+      "🏛️", "🌋", "🌿", "🪐"
     ];
 
     const state = {
-      discovered: [], // { name, emoji, isNew, order }
+      discovered: [],
       combos: 0,
-      cards: []      // { id, name, emoji, x, y }
+      newDiscoveries: 0,
+      cards: []
     };
 
     const workspace = document.getElementById("workspace");
@@ -280,9 +305,21 @@
     const sortSelect = document.getElementById("sortSelect");
     const discoveredCountEl = document.getElementById("discoveredCount");
     const comboCountEl = document.getElementById("comboCount");
+    const newCountEl = document.getElementById("newCount");
+    const toastEl = document.getElementById("toast");
 
     let nextOrder = 1;
     let nextCardId = 1;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 1700);
+    }
 
     function hashString(str) {
       let h = 2166136261;
@@ -294,62 +331,60 @@
     }
 
     function pickEmoji(name) {
-      const lower = name.toLowerCase();
-      if (lower.includes("feuer") || lower.includes("glut") || lower.includes("lava")) return "🔥";
-      if (lower.includes("wasser") || lower.includes("welle") || lower.includes("regen") || lower.includes("see")) return "🌊";
-      if (lower.includes("erde") || lower.includes("stein") || lower.includes("sand")) return "🪨";
-      if (lower.includes("wind") || lower.includes("sturm") || lower.includes("wolke")) return "💨";
-      if (lower.includes("stern") || lower.includes("galaxie") || lower.includes("universum") || lower.includes("astral")) return "🌌";
-      if (lower.includes("strom") || lower.includes("blitz") || lower.includes("energie")) return "⚡";
-      if (lower.includes("ki") || lower.includes("maschine") || lower.includes("computer") || lower.includes("cyber")) return "🤖";
-      if (lower.includes("pflanze") || lower.includes("baum") || lower.includes("wald")) return "🌿";
-      if (lower.includes("zeit") || lower.includes("chrono")) return "⏳";
-      return FALLBACK_EMOJIS[hashString(lower) % FALLBACK_EMOJIS.length];
+      const l = name.toLowerCase();
+      if (l.includes("feuer") || l.includes("glut") || l.includes("lava") || l.includes("vulkan")) return "🔥";
+      if (l.includes("wasser") || l.includes("welle") || l.includes("regen") || l.includes("ozean") || l.includes("fluss")) return "🌊";
+      if (l.includes("erde") || l.includes("stein") || l.includes("sand") || l.includes("wüste")) return "🪨";
+      if (l.includes("wind") || l.includes("sturm") || l.includes("wolke") || l.includes("tornado")) return "💨";
+      if (l.includes("stern") || l.includes("galaxie") || l.includes("universum") || l.includes("kosmos") || l.includes("aurora")) return "🌌";
+      if (l.includes("strom") || l.includes("blitz") || l.includes("energie") || l.includes("strahl")) return "⚡";
+      if (l.includes("ki") || l.includes("roboter") || l.includes("computer") || l.includes("matrix")) return "🤖";
+      if (l.includes("pflanze") || l.includes("baum") || l.includes("wald") || l.includes("dschungel")) return "🌿";
+      if (l.includes("raumschiff") || l.includes("horizont")) return "🚀";
+      if (l.includes("traum") || l.includes("fantasie") || l.includes("mythos")) return "✨";
+      return FALLBACK_EMOJIS[hashString(l) % FALLBACK_EMOJIS.length];
     }
 
-    // Wirklich unendliche Kombinationsfunktion: findet bekannte Rezepte und erzeugt endlos neue Kombinationen
     function combineElements(aName, bName) {
       const a = aName.trim();
       const b = bName.trim();
       const la = a.toLowerCase();
       const lb = b.toLowerCase();
-      const pairKey = [la, lb].sort().join("+");
+      const key = [la, lb].sort().join("+");
 
-      if (KNOWN_RECIPES[pairKey]) {
-        return KNOWN_RECIPES[pairKey];
+      if (RECIPES[key]) {
+        return RECIPES[key];
       }
 
-      // Identische Elemente ergeben eine gesteigerte / verdichtete Form
+      const h = hashString(key);
+
+      // Gleiches Element zweimal: Aufwertung / Verdichtung
       if (la === lb) {
-        const h = hashString(la + "::self");
-        if (la.startsWith("hyper-")) {
-          return { name: "Omega-" + a.slice(6), emoji: pickEmoji(a) };
-        }
-        if (la.startsWith("mega-")) {
-          return { name: "Hyper-" + a.slice(5), emoji: pickEmoji(a) };
-        }
-        const suffix = MODIFIER_SUFFIXES[h % MODIFIER_SUFFIXES.length];
-        return { name: `${a}-${suffix}`, emoji: pickEmoji(a + suffix) };
+        const tier = EVOLUTION_TIERS[h % EVOLUTION_TIERS.length];
+        const nextName = `${a}-${tier}`;
+        return { name: nextName, emoji: pickEmoji(nextName) };
       }
 
-      // Kombinatorische Fusion aus beiden Begriffen (unendlich viele Paare möglich)
-      const h = hashString(pairKey);
-      const mode = h % 4;
+      // Themen- & Konzept-Synthese für unendliche, abwechslungsreiche Ketten
+      const mode = h % 5;
       let resultName = "";
 
       if (mode === 0) {
-        const prefix = PREFIXES[h % PREFIXES.length];
-        resultName = `${prefix}-${b}`;
+        const arch = DOMAIN_ARCHETYPES[h % DOMAIN_ARCHETYPES.length];
+        resultName = `${arch}-${b}`;
       } else if (mode === 1) {
-        const stemA = a.length > 4 ? a.slice(0, Math.ceil(a.length * 0.65)) : a;
-        const stemB = b.length > 4 ? b.slice(Math.floor(b.length * 0.35)) : b;
-        const fused = (stemA + stemB).toLowerCase();
-        resultName = fused.charAt(0).toUpperCase() + fused.slice(1);
+        const tier = EVOLUTION_TIERS[(h >>> 3) % EVOLUTION_TIERS.length];
+        resultName = `${a}-${tier}`;
       } else if (mode === 2) {
-        const suffix = MODIFIER_SUFFIXES[(h >>> 4) % MODIFIER_SUFFIXES.length];
-        resultName = `${a}-${b}-${suffix}`;
+        const partA = a.split(/[\s-]+/)[0];
+        const partB = b.split(/[\s-]+/).slice(-1)[0];
+        resultName = `${partA}-${partB}`;
+      } else if (mode === 3) {
+        const arch = DOMAIN_ARCHETYPES[(h >>> 6) % DOMAIN_ARCHETYPES.length];
+        resultName = `${a} aus ${arch}`;
       } else {
-        resultName = `${a} + ${b}`;
+        const tier = EVOLUTION_TIERS[(h >>> 9) % EVOLUTION_TIERS.length];
+        resultName = `${b}-${tier}`;
       }
 
       return { name: resultName, emoji: pickEmoji(resultName) };
@@ -367,6 +402,7 @@
         order: nextOrder++
       };
       state.discovered.push(item);
+      state.newDiscoveries += 1;
       return { item, isFirstTime: true };
     }
 
@@ -375,10 +411,11 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           discovered: state.discovered,
           combos: state.combos,
+          newDiscoveries: state.newDiscoveries,
           nextOrder
         }));
       } catch {
-        // Ignore storage quota issues
+        // Ignore storage errors
       }
     }
 
@@ -393,6 +430,7 @@
         if (Array.isArray(parsed.discovered) && parsed.discovered.length >= 4) {
           state.discovered = parsed.discovered;
           state.combos = typeof parsed.combos === "number" ? parsed.combos : 0;
+          state.newDiscoveries = typeof parsed.newDiscoveries === "number" ? parsed.newDiscoveries : 0;
           nextOrder = typeof parsed.nextOrder === "number" ? parsed.nextOrder : state.discovered.length + 1;
           return;
         }
@@ -405,6 +443,7 @@
     function initDefaultElements() {
       state.discovered = [];
       state.combos = 0;
+      state.newDiscoveries = 0;
       nextOrder = 1;
       BASE_ELEMENTS.forEach((el) => {
         state.discovered.push({
@@ -454,6 +493,7 @@
 
       discoveredCountEl.textContent = String(state.discovered.length);
       comboCountEl.textContent = String(state.combos);
+      newCountEl.textContent = String(state.newDiscoveries);
     }
 
     function createBoardCard(name, emoji, x, y, animate = false) {
@@ -502,12 +542,23 @@
         const rectB = elB.getBoundingClientRect();
         const cxB = rectB.left + rectB.width / 2;
         const cyB = rectB.top + rectB.height / 2;
-        const dist = Math.hypot(cxA - cxB, cyA - cyB);
-        if (dist < 66) {
+        if (Math.hypot(cxA - cxB, cyA - cyB) < 68) {
           return other;
         }
       }
       return null;
+    }
+
+    function mergePair(firstName, secondName, x, y) {
+      const outcome = combineElements(firstName, secondName);
+      state.combos += 1;
+      const { isFirstTime } = addDiscovered(outcome.name, outcome.emoji);
+      createBoardCard(outcome.name, outcome.emoji, x, y, true);
+      saveState();
+      renderInventory();
+      if (isFirstTime) {
+        showToast(`Neu entdeckt: ${outcome.emoji} ${outcome.name}`);
+      }
     }
 
     function startDraggingCard(cardData, startEvent) {
@@ -550,24 +601,33 @@
           const targetEl = workspace.querySelector(`.board-card[data-id="${hoveredTarget.id}"]`);
           if (targetEl) targetEl.classList.remove("merge-target");
 
-          const outcome = combineElements(cardData.name, hoveredTarget.name);
           const midX = hoveredTarget.x;
           const midY = hoveredTarget.y;
+          const aName = cardData.name;
+          const bName = hoveredTarget.name;
 
           removeBoardCard(cardData.id);
           removeBoardCard(hoveredTarget.id);
-
-          state.combos += 1;
-          addDiscovered(outcome.name, outcome.emoji);
-          createBoardCard(outcome.name, outcome.emoji, midX, midY, true);
-          saveState();
-          renderInventory();
+          mergePair(aName, bName, midX, midY);
         }
       }
 
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
     }
+
+    document.getElementById("randomComboBtn").addEventListener("click", () => {
+      if (state.discovered.length < 2) return;
+      const idxA = Math.floor(Math.random() * state.discovered.length);
+      let idxB = Math.floor(Math.random() * state.discovered.length);
+      if (state.discovered.length > 1 && idxA === idxB) {
+        idxB = (idxA + 1) % state.discovered.length;
+      }
+      const rect = workspace.getBoundingClientRect();
+      const rx = 80 + Math.random() * Math.max(80, rect.width - 260);
+      const ry = 110 + Math.random() * Math.max(80, rect.height - 220);
+      mergePair(state.discovered[idxA].name, state.discovered[idxB].name, rx, ry);
+    });
 
     document.getElementById("clearBoardBtn").addEventListener("click", () => {
       state.cards = [];
@@ -580,6 +640,7 @@
       initDefaultElements();
       saveState();
       renderInventory();
+      showToast("Neu gestartet");
     });
 
     searchInput.addEventListener("input", renderInventory);
@@ -588,7 +649,6 @@
     loadState();
     renderInventory();
 
-    // Startet direkt mit den 4 Basiselementen auf dem Tisch
     const starterPositions = [
       [70, 105],
       [210, 105],
